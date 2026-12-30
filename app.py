@@ -18,12 +18,12 @@ from flask import Flask, g, jsonify, request
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(os.path.dirname(HERE), ".oi-pickle-data")
 KST = timezone(timedelta(hours=9))
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 PROJECT_REF = "wihszyveukxkjoyamhwm"  # 비밀값이 아님
 GUIDE = """# 오이피클 사용 지침 (피클용)
 
 - 기능은 `mini-app call`로 부른다. 정확한 옵션은 `mini-app --help`를 따른다.
-- 연결 코드, 동의, 처음 정보, 영양제 라벨 확인, 모두 지우기는 **사용자가 화면에서 직접** 한다. 대신 누르거나 채팅으로 코드를 받지 않는다.
+- 연결 코드, 동의, 처음 정보, 영양제 라벨 확인, 함께 보기 설정, 모두 지우기는 **사용자가 화면에서 직접** 한다. 대신 누르거나 채팅으로 코드를 받지 않는다.
 - 데이터 폴더와 연결 토큰을 열거나 출력하지 않는다.
 - 진단, 복용량 변경, 치료 조언을 하지 않는다. 증상이 있으면 다니는 병원에 연락하라고 안내한다.
 - ok가 true일 때만 저장했다고 말한다. 아니면 message를 그대로 알린다.
@@ -34,10 +34,15 @@ GUIDE = """# 오이피클 사용 지침 (피클용)
 | 오늘 안내 | GET api/brief. text를 그대로 전하고 조언을 덧붙이지 않는다 |
 | 오늘 자세히 | GET api/day 또는 api/day?date=YYYY-MM-DD |
 | "이거 먹어도 돼?" | GET api/cautions?q=음식. 결과와 source만 근거로 답한다. 결과가 없으면 "안전하다는 뜻은 아니다"라고 알린다 |
+| 배우자의 오늘 | GET api/partner. 응답에 있는 것만 전한다. 없는 항목은 "공유하지 않은 항목"이라고만 하고 이유를 짐작하지 않는다 |
 | 음식 자료 찾기 | GET api/foods?q=음식 |
 | 기록 | POST api/record {"kind":"meal, supplement, activity, weight 중 하나","data":{...}} |
 | 등록한 영양제 | GET api/products |
 | 영양제 등록 | POST api/product |
+
+## 두 사람 기록
+- api/record는 **지금 피클을 쓰는 본인** 기록이다. "아내가 먹었어"처럼 다른 사람 이야기는 저장하지 않고, 그 사람이 자기 피클에서 기록해야 한다고 알린다.
+- 배우자 기록은 볼 수만 있고 고치거나 지울 수 없다.
 
 ## 식사
 {"kind":"meal","data":{"external_id":"chat-20260101-lunch-1","local_date":"YYYY-MM-DD","meal_type":"lunch","status":"consumed","items":[{"name":"두부","amount":150,"unit":"g","basis":"user_reported","food_code":"찾은 코드"},{"name":"나물","amount":null,"unit":null,"basis":"unknown"}]}}
@@ -278,6 +283,16 @@ def day():
 @app.get("/api/brief")
 def brief():
     return reply(*authed("GET", "/brief" + query("date")))
+
+
+@app.get("/api/partner")
+def partner():
+    return reply(*authed("GET", "/partner" + query("date")))
+
+
+@app.post("/api/share")
+def share():
+    return reply(*authed("PUT", "/share", body()))
 
 
 @app.get("/api/foods")
