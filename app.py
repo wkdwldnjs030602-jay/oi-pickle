@@ -18,7 +18,7 @@ from flask import Flask, g, jsonify, request
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(os.path.dirname(HERE), ".oi-pickle-data")
 KST = timezone(timedelta(hours=9))
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 PROJECT_REF = "wihszyveukxkjoyamhwm"  # 비밀값이 아님
 GUIDE = """# 오이피클 사용 지침 (피클용)
 
