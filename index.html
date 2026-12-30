@@ -203,20 +203,21 @@ async function caution(){let g='avoid',q='';const r=await api('cautions');if(!r.
   on('#sf',(f,x)=>{x.preventDefault();run(f.querySelector('button'),async()=>{q=val('q');if(!q)return show();const s=await api('cautions?q='+encodeURIComponent(q));s.ok?paint(s.items,s.allergies,s.message):say(s.message)})},'submit')}
 
 function ask(){draw(`<header class="row"><div><h1>물어보기</h1><p class="sub">피클 대화창에 이렇게 말해 보세요</p></div>${FACE.ask}</header><section class="card" style="gap:0;padding:6px 16px">${['오이피클에 점심으로 두부 150g 먹었다고 기록해 줘','(사진과 함께) 이 식사 오이피클에 기록해 줘','(라벨 사진이나 판매 주소와 함께) 이 영양제 등록해 줘','연어 먹어도 되는지 오이피클에서 확인해 줘','오늘 기록 요약해 줘','매일 저녁 8시에 오이피클 요약을 알려 줘'].map((t)=>`<p class="item">${t}</p>`).join('')}</section><p class="tiny">피클에 말한 내용은 피클 서비스를 거쳐요. 약이나 증상에 관한 결정은 의료진과 하세요.</p>
-<section class="card"><h2>연결과 정보</h2>${me.partner?'<button class="light" data-go="share">함께 보기 설정</button>':''}<p class="tiny">연결을 끊어도 기록은 남아요. 모두 지우기는 되돌릴 수 없어요.</p><button class="light" id="qt">연결 끊기</button><button class="quit" id="er">내 정보 모두 지우기</button></section>`,'ask');
-  on('#qt',(b)=>run(b,quit));on('#er',(b)=>{if($('#ew'))return;b.insertAdjacentHTML('beforebegin','<label for="ew">지우려면 ‘모두 지우기’라고 적어 주세요<input id="ew"></label>');b.addEventListener('click',()=>run(b,async()=>{const r=await api('erase',{confirm:val('ew')});if(!r.ok)return say(r.message);me=null;join();say('모두 지웠어요.')}))})}
+<section class="card"><div class="row"><h2>연결과 정보</h2><span class="tiny">화면 1.2.1, 서버 ${esc(me.server||'예전')}</span></div><button class="light" id="rl">새로 불러오기</button>${me.partner?'<button class="light" data-go="share">함께 보기 설정</button>':''}<p class="tiny">연결을 끊어도 기록은 남아요. 모두 지우기는 되돌릴 수 없어요.</p><button class="light" id="qt">연결 끊기</button><button class="quit" id="er">내 정보 모두 지우기</button></section>`,'ask');
+  on('#rl',()=>location.reload());on('#qt',(b)=>run(b,quit));on('#er',(b)=>{if($('#ew'))return;b.insertAdjacentHTML('beforebegin','<label for="ew">지우려면 ‘모두 지우기’라고 적어 주세요<input id="ew"></label>');b.addEventListener('click',()=>run(b,async()=>{const r=await api('erase',{confirm:val('ew')});if(!r.ok)return say(r.message);me=null;join();say('모두 지웠어요.')}))})}
 
 const PAGES={partner,share,today:todayView,meals,supps,ask,plan,caution,setup,addmeal,addprod:()=>product(null),move,weigh};
-async function go(p){if(['today','meals','supps','ask'].includes(p)){tab=p;if(!(await fetchDay()))return}say('');await PAGES[p]()}
+async function fresh(){const r=await api('state');if(r.ok&&r.connected&&r.profile){const was=me&&me.partner;me=r;return was!==r.partner}return false}
+async function go(p){if(p==='today'||p==='ask')await fresh();if(['today','meals','supps','ask'].includes(p)){tab=p;if(!(await fetchDay()))return}say('');await PAGES[p]()}
 document.addEventListener('click',(e)=>{const b=e.target.closest('[data-go]');if(b)run(b,()=>go(b.dataset.go))});
 async function boot(){const r=await api('state');if(!r.ok){if(me!==null||r.code!=='not_connected'){draw(head('오이피클','오늘도 이롭게')+'<button id="re">다시 불러오기</button>');on('#re',boot);say(r.message,true)}return}
   if(!r.connected)return join();me=r;if(!r.consent.agreed)return consent();if(!r.profile)return setup();if(await fetchDay())todayView();else{draw('<button id="re">다시 불러오기</button>');on('#re',boot)}}
 // 피클 대화로 기록하면 열어 둔 화면에도 나타나게 한다. 입력 중인 화면은 건드리지 않는다
 async function sync(){if(document.hidden||!me||!me.profile||D!==today()&&V.querySelector('[data-nut=kcal]')===null)return;const main=!!V.querySelector('[data-nut=kcal]');if(!main&&!$('#nx')||V.querySelector('[data-sure]'))return;
-  const y=scrollY,old=JSON.stringify(day&&day.entries);if(!(await fetchDay())||JSON.stringify(day.entries)===old)return;if(main!==!!V.querySelector('[data-nut=kcal]')||!main&&!$('#nx'))return;main?todayView():meals();scrollTo(0,y)}
+  const y=scrollY,old=JSON.stringify(day&&day.entries),mate=main&&!me.partner&&await fresh();if(!(await fetchDay())||JSON.stringify(day.entries)===old&&!mate)return;if(main!==!!V.querySelector('[data-nut=kcal]')||!main&&!$('#nx'))return;main?todayView():meals();scrollTo(0,y)}
 document.addEventListener('visibilitychange',sync);addEventListener('focus',sync);setInterval(sync,20000);
 let broke=false;
-function crash(e){if(broke)return;broke=true;$('#nav').hidden=true;V.innerHTML='<h1>오이피클</h1><section class="card warm"><h2>화면을 그리지 못했어요</h2><p class="sub">기록은 그대로 있어요. 다시 불러와도 같으면 아래 내용을 캡처해 주세요.</p><p class="tiny" id="why"></p><button id="re">다시 불러오기</button></section>';$('#why').textContent='1.2.0, '+(e&&e.message||e);on('#re',()=>{broke=false;boot()})}
+function crash(e){if(broke)return;broke=true;$('#nav').hidden=true;V.innerHTML='<h1>오이피클</h1><section class="card warm"><h2>화면을 그리지 못했어요</h2><p class="sub">기록은 그대로 있어요. 다시 불러와도 같으면 아래 내용을 캡처해 주세요.</p><p class="tiny" id="why"></p><button id="re">다시 불러오기</button></section>';$('#why').textContent='1.2.1, '+(e&&e.message||e);on('#re',()=>{broke=false;boot()})}
 addEventListener('error',(e)=>crash(e.error||e.message));addEventListener('unhandledrejection',(e)=>crash(e.reason));
 boot();
 </script>
