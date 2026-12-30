@@ -1,6 +1,6 @@
 """오이피클: 오이(OI) 식단, 영양제 기록 미니앱 백엔드.
 
-PROJECT_REF의 오이 서버 한 곳과만 통신한다. 연결 토큰은 DATA_DIR에 피클 사용자별로 저장하며
+PROJECT_REF의 오이 서버와 통신하고, 새 버전이 있는지만 공개 저장소에서 확인한다(사용자 정보는 보내지 않음). 연결 토큰은 DATA_DIR에 피클 사용자별로 저장하며
 화면, 응답, 로그에 내보내지 않는다.
 """
 import hashlib
@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sqlite3
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -18,7 +19,9 @@ from flask import Flask, g, jsonify, request
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(os.path.dirname(HERE), ".oi-pickle-data")
 KST = timezone(timedelta(hours=9))
-VERSION = "1.2.2"
+VERSION = "1.2.3"
+MIN_SERVER = "1.2.2"  # 이 화면이 필요로 하는 서버 버전
+REPO = "wkdwldnjs030602-jay/oi-pickle"
 PROJECT_REF = "wihszyveukxkjoyamhwm"  # 비밀값이 아님
 GUIDE = """# 오이피클 사용 지침 (피클용)
 
@@ -39,6 +42,13 @@ GUIDE = """# 오이피클 사용 지침 (피클용)
 | 기록 | POST api/record {"kind":"meal, supplement, activity, weight 중 하나","data":{...}} |
 | 등록한 영양제 | GET api/products |
 | 영양제 등록 | POST api/product |
+
+## 업데이트 ("오이피클 업데이트해 줘")
+1. 새로 만들지 않는다. 지금 있는 오이피클을 `mini-app update`로 바꾼다.
+2. https://github.com/wkdwldnjs030602-jay/oi-pickle 의 app.py와 index.html을 받아 **두 파일만** 통째로 바꾼다. 내용은 고치지 않는다.
+3. 데이터 폴더와 연결은 지우지 않는다.
+4. 끝나면 GET api/load의 version을 확인하고 api/guide를 다시 읽는다.
+5. "⋯ 메뉴에서 이 미니앱 신뢰하기를 한 번 더 눌러 주세요"라고 알려 준다. 신뢰하기를 대신 누르지 않는다.
 
 ## 두 사람 기록
 - api/record는 **지금 피클을 쓰는 본인** 기록이다. "아내가 먹었어"처럼 다른 사람 이야기는 저장하지 않고, 그 사람이 자기 피클에서 기록해야 한다고 알린다.
@@ -283,6 +293,29 @@ def day():
 @app.get("/api/brief")
 def brief():
     return reply(*authed("GET", "/brief" + query("date")))
+
+
+_release = {"at": 0.0, "data": None}
+
+
+@app.get("/api/update")
+def update_check():
+    """공개 저장소의 버전만 읽는다. 코드를 받아 실행하지 않는다."""
+    if time.time() - _release["at"] > 600:
+        _release["at"] = time.time()
+        url = os.environ.get("OI_LOCAL_RELEASE", "")
+        if not url.startswith("http://127.0.0.1:"):
+            url = "https://raw.githubusercontent.com/" + REPO + "/main/app.py"
+        try:
+            with urllib.request.urlopen(url, timeout=5) as r:
+                text = r.read(8000).decode("utf-8", "ignore")
+            found = [re.search(r'^%s = "(\d+(?:\.\d+){2})"' % k, text, re.M) for k in ("VERSION", "MIN_SERVER")]
+            _release["data"] = {"latest": found[0][1], "min_server": found[1][1] if found[1] else "0.0.0"} if found[0] else None
+        except (OSError, ValueError):
+            _release["data"] = None
+    d = _release["data"]
+    newer = bool(d) and tuple(map(int, d["latest"].split("."))) > tuple(map(int, VERSION.split(".")))
+    return jsonify(ok=True, checked=bool(d), current=VERSION, newer=newer, **(d or {}))
 
 
 @app.get("/api/partner")

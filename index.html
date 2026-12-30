@@ -12,6 +12,7 @@ h1{font-size:25px;line-height:1.3;margin:0}h2{font-size:17px;line-height:1.4;mar
 .sub{color:#4F5F56;font-size:14px}.tiny{color:#4F5F56;font-size:13px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .card{background:#fff;border:1px solid #DDEAE2;border-radius:18px;padding:16px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.warm{background:#FFF1DC;border-color:#F3DDB8}
 button{min-height:48px;border:0;border-radius:12px;font:inherit;font-size:15px;font-weight:700;background:#38B879;color:#10291C;padding:0 14px;cursor:pointer}
+.btn{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:#1B7A4E;color:#fff;font-size:15px;font-weight:700;text-decoration:none;padding:0 14px}
 .lime{background:#D5EF77}.light{background:#DFF3E8;color:#135C3A}.plain{white-space:nowrap;flex:none;background:none;color:#1B7A4E;padding:0 4px;min-height:44px}.quit{background:none;color:#A32A1E}.pick{background:#fff;border:1px solid #C5D2CA;font-weight:600}.pick[aria-pressed=true]{background:#DFF3E8;border-color:#1B7A4E}.warmpick[aria-pressed=true]{background:#FFE9C7;border-color:#8A4B00}
 button:disabled{opacity:.5}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #1B7A4E;outline-offset:2px}
 label{display:grid;gap:5px;font-size:14px;font-weight:600;min-width:0}input,select{width:100%;min-width:0;height:48px;border:1px solid #A9BAB0;border-radius:12px;background:#fff;color:inherit;font:inherit;padding:0 12px}
@@ -28,7 +29,9 @@ nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid 
 </style>
 </head>
 <body>
-<main><p id="msg" role="status" hidden></p><div id="view" style="display:contents"><h1>오이피클</h1><p class="sub">불러오는 중이에요</p></div></main>
+<main><p id="msg" role="status" hidden></p><section class="card" id="upd" style="background:#D5EF77;border-color:#C5E05F" role="dialog" aria-labelledby="updt" hidden><div><h2 id="updt">새 버전이 나왔어요</h2><p class="sub" style="color:#33502F" id="updn">기록과 연결은 그대로 남아요.</p></div>
+<a class="btn" id="updgo" href="prompt:오이피클 미니앱을 업데이트해 줘. 새로 만들지 말고, 깃허브 wkdwldnjs030602-jay/oi-pickle 저장소의 app.py와 index.html 두 파일로만 바꿔 줘. 데이터 폴더와 연결은 지우지 마. 끝나면 버전을 확인하고 api/guide를 다시 읽은 뒤, 신뢰하기를 눌러야 하는지 알려 줘.">피클에게 업데이트 부탁하기</a><button class="plain" style="justify-self:center;color:#33502F" id="updno">나중에</button></section>
+<div id="view" style="display:contents"><h1>오이피클</h1><p class="sub">불러오는 중이에요</p></div></main>
 <nav id="nav" aria-label="주 메뉴" hidden><div><button data-go="today">오늘</button><button data-go="meals">식단</button><button data-go="supps">영양제</button><button data-go="ask">물어보기</button></div></nav>
 <script>
 'use strict';
@@ -205,21 +208,27 @@ async function caution(){let g='avoid',q='';const r=await api('cautions');if(!r.
   on('#sf',(f,x)=>{x.preventDefault();run(f.querySelector('button'),async()=>{q=val('q');if(!q)return show();const s=await api('cautions?q='+encodeURIComponent(q));s.ok?paint(s.items,s.allergies,s.message):say(s.message)})},'submit')}
 
 function ask(){draw(`<header class="row"><div><h1>물어보기</h1><p class="sub">피클 대화창에 이렇게 말해 보세요</p></div>${FACE.ask}</header><section class="card" style="gap:0;padding:6px 16px">${['오이피클에 점심으로 두부 150g 먹었다고 기록해 줘','(사진과 함께) 이 식사 오이피클에 기록해 줘','(라벨 사진이나 판매 주소와 함께) 이 영양제 등록해 줘','연어 먹어도 되는지 오이피클에서 확인해 줘','오늘 기록 요약해 줘','매일 저녁 8시에 오이피클 요약을 알려 줘'].map((t)=>`<p class="item">${t}</p>`).join('')}</section><p class="tiny">피클에 말한 내용은 피클 서비스를 거쳐요. 약이나 증상에 관한 결정은 의료진과 하세요.</p>
-<section class="card"><div class="row"><h2>연결과 정보</h2><span class="tiny">화면 1.2.2, 서버 ${esc(me.server||'예전')}</span></div><button class="light" id="rl">새로 불러오기</button>${me.partner?'<button class="light" data-go="share">함께 보기 설정</button>':''}<p class="tiny">연결을 끊어도 기록은 남아요. 모두 지우기는 되돌릴 수 없어요.</p><button class="light" id="qt">연결 끊기</button><button class="quit" id="er">내 정보 모두 지우기</button></section>`,'ask');
-  on('#rl',()=>location.reload());on('#qt',(b)=>run(b,quit));on('#er',(b)=>{if($('#ew'))return;b.insertAdjacentHTML('beforebegin','<label for="ew">지우려면 ‘모두 지우기’라고 적어 주세요<input id="ew"></label>');b.addEventListener('click',()=>run(b,async()=>{const r=await api('erase',{confirm:val('ew')});if(!r.ok)return say(r.message);me=null;join();say('모두 지웠어요.')}))})}
+<section class="card"><div class="row"><h2>연결과 정보</h2><span class="tiny">화면 1.2.3, 서버 ${esc(me.server||'예전')}</span></div><div class="two"><button class="light" id="uc">업데이트 확인</button><button class="light" id="rl">새로 불러오기</button></div>${me.partner?'<button class="light" data-go="share">함께 보기 설정</button>':''}<p class="tiny">연결을 끊어도 기록은 남아요. 모두 지우기는 되돌릴 수 없어요.</p><button class="light" id="qt">연결 끊기</button><button class="quit" id="er">내 정보 모두 지우기</button></section>`,'ask');
+  on('#uc',(b)=>run(b,async()=>{const r=await checkUpdate(true);say(!r||!r.checked?'지금은 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.':r.newer?($('#upd').hidden?'새 버전을 준비하고 있어요. 조금 뒤 다시 확인해 주세요.':'새 버전 '+r.latest+'이 나왔어요.'):'최신 버전이에요.')}));on('#rl',()=>location.reload());on('#qt',(b)=>run(b,quit));on('#er',(b)=>{if($('#ew'))return;b.insertAdjacentHTML('beforebegin','<label for="ew">지우려면 ‘모두 지우기’라고 적어 주세요<input id="ew"></label>');b.addEventListener('click',()=>run(b,async()=>{const r=await api('erase',{confirm:val('ew')});if(!r.ok)return say(r.message);me=null;join();say('모두 지웠어요.')}))})}
 
 const PAGES={partner,share,today:todayView,meals,supps,ask,plan,caution,setup,addmeal,addprod:()=>product(null),move,weigh};
+let later='';try{later=localStorage.getItem('oi_later')||''}catch(e){}
+const num3=(v)=>String(v||'0').split('.').reduce((a,n)=>a*1000+(+n||0),0);
+async function checkUpdate(force){let r;try{r=await(await fetch('api/update')).json()}catch(e){return null}
+  // 서버가 먼저 준비된 버전만 알린다
+  const ready=r&&r.newer&&num3(me&&me.server)>=num3(r.min_server);if(!$('#updgo').dataset.sent)$('#upd').hidden=!ready||(!force&&later===r.latest+today());$('#updno').onclick=()=>{later=r.latest+today();try{localStorage.setItem('oi_later',later)}catch(e){}$('#upd').hidden=true};return r}
+$('#updgo').addEventListener('click',()=>{$('#updgo').dataset.sent='1';$('#updt').textContent='피클에게 부탁했어요';$('#updn').textContent='대화창에서 보내졌는지 확인해 주세요. 끝나면 ⋯ 메뉴에서 ‘신뢰하기’를 한 번 더 누르고 아래 ‘새로 불러오기’를 눌러 주세요.';$('#updno').textContent='새로 불러오기';$('#updno').onclick=()=>location.reload()});
 async function fresh(){const r=await api('state');if(r.ok&&r.connected&&r.profile){const was=me&&me.partner;me=r;return was!==r.partner}return false}
-async function go(p){if(p==='today'||p==='ask')await fresh();if(['today','meals','supps','ask'].includes(p)){tab=p;if(!(await fetchDay()))return}say('');await PAGES[p]()}
+async function go(p){if(p==='today'||p==='ask'){await fresh();if(p==='today')checkUpdate()}if(['today','meals','supps','ask'].includes(p)){tab=p;if(!(await fetchDay()))return}say('');await PAGES[p]()}
 document.addEventListener('click',(e)=>{const b=e.target.closest('[data-go]');if(b)run(b,()=>go(b.dataset.go))});
 async function boot(){const r=await api('state');if(!r.ok){if(me!==null||r.code!=='not_connected'){draw(head('오이피클','오늘도 이롭게')+'<button id="re">다시 불러오기</button>');on('#re',boot);say(r.message,true)}return}
-  if(!r.connected)return join();me=r;if(!r.consent.agreed)return consent();if(!r.profile)return setup();if(await fetchDay())todayView();else{draw('<button id="re">다시 불러오기</button>');on('#re',boot)}}
+  if(!r.connected)return join();me=r;if(!r.consent.agreed)return consent();if(!r.profile)return setup();checkUpdate();if(await fetchDay())todayView();else{draw('<button id="re">다시 불러오기</button>');on('#re',boot)}}
 // 피클 대화로 기록하면 열어 둔 화면에도 나타나게 한다. 입력 중인 화면은 건드리지 않는다
 async function sync(){if(document.hidden||!me||!me.profile||D!==today()&&V.querySelector('[data-nut=kcal]')===null)return;const main=!!V.querySelector('[data-nut=kcal]');if(!main&&!$('#nx')||V.querySelector('[data-sure]'))return;
   const y=scrollY,old=JSON.stringify(day&&day.entries),mate=main&&!me.partner&&await fresh();if(!(await fetchDay())||JSON.stringify(day.entries)===old&&!mate)return;if(main!==!!V.querySelector('[data-nut=kcal]')||!main&&!$('#nx'))return;main?todayView():meals();scrollTo(0,y)}
 document.addEventListener('visibilitychange',sync);addEventListener('focus',sync);setInterval(sync,20000);
 let broke=false;
-function crash(e){if(broke)return;broke=true;$('#nav').hidden=true;V.innerHTML='<h1>오이피클</h1><section class="card warm"><h2>화면을 그리지 못했어요</h2><p class="sub">기록은 그대로 있어요. 다시 불러와도 같으면 아래 내용을 캡처해 주세요.</p><p class="tiny" id="why"></p><button id="re">다시 불러오기</button></section>';$('#why').textContent='1.2.2, '+(e&&e.message||e);on('#re',()=>{broke=false;boot()})}
+function crash(e){if(broke)return;broke=true;$('#nav').hidden=true;V.innerHTML='<h1>오이피클</h1><section class="card warm"><h2>화면을 그리지 못했어요</h2><p class="sub">기록은 그대로 있어요. 다시 불러와도 같으면 아래 내용을 캡처해 주세요.</p><p class="tiny" id="why"></p><button id="re">다시 불러오기</button></section>';$('#why').textContent='1.2.3, '+(e&&e.message||e);on('#re',()=>{broke=false;boot()})}
 addEventListener('error',(e)=>crash(e.error||e.message));addEventListener('unhandledrejection',(e)=>crash(e.reason));
 boot();
 </script>
