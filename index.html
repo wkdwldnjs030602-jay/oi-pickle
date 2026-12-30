@@ -26,7 +26,7 @@ nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid 
 </style>
 </head>
 <body>
-<main><p id="msg" role="status" hidden></p><div id="view" style="display:contents"></div></main>
+<main><p id="msg" role="status" hidden></p><div id="view" style="display:contents"><h1>오이피클</h1><p class="sub">불러오는 중이에요</p></div></main>
 <nav id="nav" aria-label="주 메뉴" hidden><div><button data-go="today">오늘</button><button data-go="meals">식단</button><button data-go="supps">영양제</button><button data-go="ask">물어보기</button></div></nav>
 <script>
 'use strict';
@@ -42,12 +42,13 @@ const shift=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().sl
 const kdate=(d)=>{const a=d.split('-');return +a[1]+'월 '+ +a[2]+'일'};
 const uid=()=>'app-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 const f1=(n)=>Number(n).toLocaleString('ko-KR',{maximumFractionDigits:1});
-let me=null,day=null,D=today(),tab='today',draft=[],timer;
+let old=false,me=null,day=null,D=today(),tab='today',draft=[],timer;
 function say(t,stay){clearTimeout(timer);$('#msg').hidden=!t;$('#msg').textContent=t||'';if(t){scrollTo(0,0);if(!stay)timer=setTimeout(()=>{$('#msg').hidden=true},6000)}}
 async function api(path,data){
   const o={headers:{Accept:'application/json'}};
   if(data!==undefined){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(data)}
-  let r;try{r=await(await fetch('api/'+path,o)).json()}catch(e){r={ok:false,message:'미니앱 백엔드에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'}}
+  const stop=new AbortController(),t=setTimeout(()=>stop.abort(),20000);o.signal=stop.signal;
+  let r;try{r=await(await fetch('api/'+path,o)).json()}catch(e){r={ok:false,message:stop.signal.aborted?'미니앱이 응답하지 않아요. ⋯ 메뉴에서 ‘신뢰하기’가 켜져 있는지 확인한 뒤 다시 불러와 주세요.':'미니앱 백엔드에 연결하지 못했어요. ⋯ 메뉴에서 ‘신뢰하기’를 확인한 뒤 다시 불러와 주세요.'}}finally{clearTimeout(t)}
   if(!r.ok&&r.code==='not_connected'){me=null;join()}
   return r}
 async function run(btn,fn){if(btn)btn.disabled=true;try{await fn()}finally{if(btn)btn.disabled=false}}
@@ -87,7 +88,7 @@ ${inp('al','알레르기 음식 (쉼표로 구분)',(p.allergies||[]).join(', ')
     let note='';if(!me.profile&&numv('w1')!==null){const w=await api('record',{kind:'weight',data:{external_id:uid(),local_date:today(),kg:numv('w1')}});if(!w.ok)note='기준은 저장했지만 지금 몸무게는 저장하지 못했어요.'}
     me.profile=r.profile;me.targets=r.targets;await fetchDay();plan();if(note)say(note)}))}
 
-async function fetchDay(){const r=await api('day?date='+D);if(r.ok)day=r;else if(me)say(r.message);return r.ok}
+async function fetchDay(){const r=await api('day?date='+D);if(r.ok){old=Object.keys(NUT).some((k)=>!r.nutrients[k]);for(const k in NUT)r.nutrients[k]=r.nutrients[k]||{food:0,supplement:0,total:0,target:null,basis:null,ul:null,limit_amount:0,over_limit:false,unknown_foods:0,state:'no_target'};day=r}else if(me)say(r.message);return r.ok}
 const lim=(l,t,w)=>`<div><div class="row tiny" style="white-space:nowrap;gap:4px"><span>${l}</span><span>${t}</span></div><div class="bar amber" role="img" aria-label="${l}, ${t}" style="margin-top:5px"><i style="width:${Math.min(100,w)}%;background:${w>100?'#A32A1E':'#E39A35'}"></i></div></div>`;
 const cafText=()=>day.caffeine.state==='over'?'한도를 넘었어요':day.caffeine.state==='near'?'거의 찼어요':day.caffeine.unknown?'양 모름 있음':'여유 있어요';
 const fishText=()=>day.fish.state==='over'?'한도를 넘었어요':day.fish.state==='near'?'거의 찼어요':day.fish.unknown?'양 모름 있음':'여유 있어요';
@@ -106,7 +107,7 @@ function todayView(){const n=day.nutrients,g=day.gestation,k=n.kcal,pct=k.target
   const w=day.activity;
   draw(`<header class="row"><div><h1>${g?'임신 '+g.week+'주':'오늘의 기록'}</h1><p class="sub">${D===today()?'오늘도 이롭게':kdate(D)+' 기록'}</p></div><button class="pick" data-go="plan">내 기준</button></header>
 ${g?`<div role="img" aria-label="임신 40주 중 ${g.week}주" style="display:grid;grid-template-columns:14fr 14fr 12fr;gap:4px;font-size:12px;color:#4F5F56">${['초기','중기','후기'].map((t,i)=>{const a=[0,14,28][i],b=[14,28,40][i],p=Math.max(0,Math.min(100,(g.week+g.day/7-a)/(b-a)*100));return `<div><div class="bar" style="height:8px"><i style="width:${p}%;background:#38B879"></i></div>${g.trimester===i+1?`<b style="color:#1B7A4E">${t}, 지금</b>`:t}</div>`}).join('')}</div>`:''}
-${reasonText()?`<p class="card warm" style="display:block">${reasonText()}</p>`:''}
+${old?'<p class="card warm" style="display:block">서버가 아직 예전 버전이라 새 성분이 비어 보여요. 서버를 업데이트해 주세요. (server_old)</p>':''}${reasonText()?`<p class="card warm" style="display:block">${reasonText()}</p>`:''}
 <section class="card" style="padding-bottom:${day.records.foods?6:16}px"><button data-nut="kcal" aria-label="열량 자세히" style="display:grid;grid-template-columns:148px minmax(0,1fr);align-items:center;gap:14px;background:none;padding:0;text-align:left;font-weight:400"><div style="position:relative;width:148px;height:86px"><svg role="img" aria-label="하루 열량 기준의 ${Math.round(pct*100)}퍼센트" width="148" height="86" viewBox="0 0 148 86" fill="none"><path d="M12 76a62 62 0 0 1 124 0" stroke="#DCE8E1" stroke-width="15" stroke-linecap="round"/>${pct?`<path d="M12 76a62 62 0 0 1 124 0" stroke="#38B879" stroke-width="15" stroke-linecap="round" stroke-dasharray="${L*pct} ${L*2}"/>`:''}</svg><div style="position:absolute;left:46px;bottom:0">${pct>=.5?FACE.yum:FACE.smile}</div></div><div><h2>${D===today()?'오늘 먹은 열량':'먹은 열량'}</h2><p style="font-size:20px;line-height:1.35;font-weight:700">${f1(Math.round(k.total))}<span class="sub" style="font-weight:400">${k.target?' / '+f1(k.target):''}kcal</span></p><p class="tiny">${kt}</p></div></button><div>${eaten()}</div></section>
 <section class="card" style="padding:14px 10px 12px"><div class="row" style="padding:0 6px"><h2>꼭 챙길 영양소</h2><span class="tiny"><span class="dot" style="background:#38B879"></span>음식 <span class="dot" style="background:#D5EF77;margin-left:6px"></span>영양제</span></div><div class="caps">${['folate_dfe_ug','iron_mg','calcium_mg','vitd_ug','protein_g','omega3_mg'].map(cap).join('')}</div><div style="padding:0 6px">${['fiber_g','choline_mg'].map(slim).join('')}</div></section>
 <section class="card"><div class="row"><h2>이번 주 움직임</h2><span class="sub">${w.minutes}분${w.target?' / '+w.target+'분':''}</span></div><div class="bar"><i style="width:${w.target?Math.min(100,w.minutes/w.target*100):0}%;background:#38B879"></i></div><div class="two"><button class="light" data-go="move">움직임 기록</button><button class="light" data-go="weigh">몸무게 기록</button></div></section>
@@ -128,7 +129,7 @@ function plan(){const t=me.targets,p=me.profile,w=day.weight,g=t.gestation,tot=w
   if(g&&tot){const X=(v)=>34+v*6.7,Y=(v)=>112-Math.max(-2,Math.min(19,v))*5.2,start=shift(p.due_date,-280);const pts=w.points.map((q)=>[(Date.parse(q.date)-Date.parse(start))/6048e5,q.kg-p.pre_weight_kg]).filter((q)=>q[0]>=0&&q[0]<=42),last=pts.at(-1);
     chart=`<section class="card"><div class="row"><h2>몸무게 변화</h2><span class="tiny">${w.gain==null?'몸무게를 기록해 주세요':w.gain<w.plan.now[0]||w.gain>w.plan.now[1]?'일반 범위와 달라요':'일반 범위 안'}</span></div><svg role="img" aria-label="임신 전보다 ${w.gain??'기록 없음'}킬로그램" viewBox="0 0 320 134" width="100%" fill="none"><path d="M${X(0)} ${Y(0)}L${X(13)} ${Y(2)}L${X(40)} ${Y(tot[1])}L${X(40)} ${Y(tot[0])}L${X(13)} ${Y(.5)}Z" fill="#DFF3E8"/><path d="M34 112H306" stroke="#BFD0C6"/>${pts.length?`<path d="M${pts.map((q)=>X(q[0]).toFixed(1)+' '+Y(q[1]).toFixed(1)).join('L')}" stroke="#1B7A4E" stroke-width="3" stroke-linejoin="round"/><circle cx="${X(last[0])}" cy="${Y(last[1])}" r="6" fill="#1B7A4E" stroke="#fff" stroke-width="2"/>`:''}<g fill="#4F5F56" font-size="12"><text x="2" y="${Y(tot[1])+4}">+${tot[1]}</text><text x="14" y="116">0</text><text x="30" y="130">0주</text><text x="${X(20)-10}" y="130">20주</text><text x="${X(40)-22}" y="130">40주</text></g></svg><p class="tiny">연한 부분은 임신 전 체격별 일반 범위예요(미국 의학원). 벗어나도 진단이 아니니 진료 때 물어보세요.</p></section>`}
   draw(head('내 기준',g?`임신 ${g.week}주 ${g.day}일`:'기록만 하기','today')+(reasonText()?`<p class="card warm" style="display:block">${reasonText()}</p>`:'')+
-  `<section class="card" style="gap:0;padding:6px 16px">${Object.entries(NUT).map(([k,[n,u]])=>`<div class="item row"><div><div>${n}</div><div class="tiny">${esc(t.items[k].basis||'기준 없음')}</div></div><b>${t.items[k].value==null?'-':f1(t.items[k].value)+u}</b></div>`).join('')}<div class="item row"><div>움직임</div><b>${t.items.activity_min.value==null?'-':'주 '+t.items.activity_min.value+'분'}</b></div></section>${chart}
+  `<section class="card" style="gap:0;padding:6px 16px">${Object.entries(NUT).filter(([k])=>t.items[k]).map(([k,[n,u]])=>`<div class="item row"><div><div>${n}</div><div class="tiny">${esc(t.items[k].basis||'기준 없음')}</div></div><b>${t.items[k].value==null?'-':f1(t.items[k].value)+u}</b></div>`).join('')}<div class="item row"><div>움직임</div><b>${t.items.activity_min.value==null?'-':'주 '+t.items.activity_min.value+'분'}</b></div></section>${chart}
 <button class="light" data-go="setup">정보 바꾸기</button><p class="tiny">담당 의료진의 안내가 있으면 그 목표를 우선해요. 운동을 제한하라는 말을 들었다면 그 안내를 따르세요.</p>`,'today')}
 
 function meals(){const rank=(e)=>e.kind==='meal'?ORDER[e.data.meal_type]:9,r=day.entries.filter((e)=>e.kind!=='supplement').sort((a,b)=>rank(a)-rank(b));draw(`<header class="row"><div><h1>식단</h1><p class="sub">피클에 말하거나 사진을 보내도 여기에 쌓여요</p></div></header><div class="row"><button class="light" id="pv" aria-label="하루 전">이전 날</button><b>${D===today()?'오늘':kdate(D)}</b><button class="light" id="nx" ${D>=today()?'disabled':''}>다음 날</button></div>
@@ -190,6 +191,9 @@ async function boot(){const r=await api('state');if(!r.ok){if(me!==null||r.code!
 async function sync(){if(document.hidden||!me||!me.profile||D!==today()&&V.querySelector('[data-nut=kcal]')===null)return;const main=!!V.querySelector('[data-nut=kcal]');if(!main&&!$('#nx')||V.querySelector('[data-sure]'))return;
   const y=scrollY,old=JSON.stringify(day&&day.entries);if(!(await fetchDay())||JSON.stringify(day.entries)===old)return;if(main!==!!V.querySelector('[data-nut=kcal]')||!main&&!$('#nx'))return;main?todayView():meals();scrollTo(0,y)}
 document.addEventListener('visibilitychange',sync);addEventListener('focus',sync);setInterval(sync,20000);
+let broke=false;
+function crash(e){if(broke)return;broke=true;$('#nav').hidden=true;V.innerHTML='<h1>오이피클</h1><section class="card warm"><h2>화면을 그리지 못했어요</h2><p class="sub">기록은 그대로 있어요. 다시 불러와도 같으면 아래 내용을 캡처해 주세요.</p><p class="tiny" id="why"></p><button id="re">다시 불러오기</button></section>';$('#why').textContent='1.1.1, '+(e&&e.message||e);on('#re',()=>{broke=false;boot()})}
+addEventListener('error',(e)=>crash(e.error||e.message));addEventListener('unhandledrejection',(e)=>crash(e.reason));
 boot();
 </script>
 </body>
