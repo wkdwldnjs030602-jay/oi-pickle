@@ -18,7 +18,7 @@ from flask import Flask, g, jsonify, request
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(os.path.dirname(HERE), ".oi-pickle-data")
 KST = timezone(timedelta(hours=9))
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 PROJECT_REF = "wihszyveukxkjoyamhwm"  # 비밀값이 아님
 GUIDE = """# 오이피클 사용 지침 (피클용)
 
@@ -46,6 +46,8 @@ GUIDE = """# 오이피클 사용 지침 (피클용)
 - 모르는 분량은 amount와 unit을 null로 둔다. **성분 수치를 짐작해서 넣지 않는다.** 음식 자료에 **같은 음식**이 있으면 food_code를(unit은 자료의 base_unit 또는 serving_unit만), 포장 라벨을 읽었으면 "nutrients":{"kcal":120},"nutrient_basis":"label"을 넣는다.
 - 쓸 수 있는 성분: kcal, protein_g, folate_dfe_ug, iron_mg, calcium_mg, vitd_ug, choline_mg, caffeine_mg.
 - 자료를 찾으면 첫 번째 결과를 쓰되 maker가 있는 것은 사용자가 그 업체를 말했을 때만 쓴다. 같은 음식이 없으면 비슷한 것으로 바꾸지 않고 이름만 기록한다. 예: 두부를 두부전으로 바꾸지 않는다.
+- "바나나, 생것"처럼 쉼표가 있는 이름은 재료 자료다. 종류를 말하지 않으면 가장 앞의 것을 쓴다. 고기와 생선은 조리한 것으로 고른다.
+- 재료 자료는 보통 g으로 적는다. 사용자가 "사과 1개"처럼 말했는데 자료의 serving_unit이 "개"가 아니면 무게를 짐작하지 않고, 몇 g쯤인지 또는 1인분(100g)으로 할지 묻는다.
 - 사진으로 기록할 때는 음식 이름과 분량을 사용자에게 먼저 확인한다.
 - 응답의 alerts가 있으면 advice를 짧게 전한다. 놀라게 하지 않는다.
 
