@@ -18,7 +18,7 @@ from flask import Flask, g, jsonify, request
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(os.path.dirname(HERE), ".oi-pickle-data")
 KST = timezone(timedelta(hours=9))
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 PROJECT_REF = "wihszyveukxkjoyamhwm"  # 비밀값이 아님
 GUIDE = """# 오이피클 사용 지침 (피클용)
 
@@ -27,6 +27,7 @@ GUIDE = """# 오이피클 사용 지침 (피클용)
 - 데이터 폴더와 연결 토큰을 열거나 출력하지 않는다.
 - 진단, 복용량 변경, 치료 조언을 하지 않는다. 증상이 있으면 다니는 병원에 연락하라고 안내한다.
 - ok가 true일 때만 저장했다고 말한다. 아니면 message를 그대로 알린다.
+- 사용자에게는 **짧고 쉬운 말로** 답한다. 기록 ID, HTTP 코드, version, 영어 항목 이름, JSON은 사용자가 물을 때만 보여 준다. 예: "점심에 두부 150g과 나물(양 모름)을 기록했어요."
 
 | 할 일 | 호출 |
 |---|---|
@@ -42,8 +43,9 @@ GUIDE = """# 오이피클 사용 지침 (피클용)
 {"kind":"meal","data":{"external_id":"chat-20260101-lunch-1","local_date":"YYYY-MM-DD","meal_type":"lunch","status":"consumed","items":[{"name":"두부","amount":150,"unit":"g","basis":"user_reported","food_code":"찾은 코드"},{"name":"나물","amount":null,"unit":null,"basis":"unknown"}]}}
 - meal_type: breakfast, lunch, dinner, snack. status: consumed, planned.
 - basis: user_reported(사용자가 말함), photo_estimate(사진 추정), label(라벨), unknown(모름).
-- 모르는 분량은 amount와 unit을 null로 둔다. **성분 수치를 짐작해서 넣지 않는다.** 음식 자료에 맞는 것이 있으면 food_code를, 포장 라벨을 읽었으면 "nutrients":{"kcal":120},"nutrient_basis":"label"을 넣는다.
+- 모르는 분량은 amount와 unit을 null로 둔다. **성분 수치를 짐작해서 넣지 않는다.** 음식 자료에 **같은 음식**이 있으면 food_code를(unit은 자료의 base_unit 또는 serving_unit만), 포장 라벨을 읽었으면 "nutrients":{"kcal":120},"nutrient_basis":"label"을 넣는다.
 - 쓸 수 있는 성분: kcal, protein_g, folate_dfe_ug, iron_mg, calcium_mg, vitd_ug, choline_mg, caffeine_mg.
+- 자료를 찾으면 첫 번째 결과를 쓰되 maker가 있는 것은 사용자가 그 업체를 말했을 때만 쓴다. 같은 음식이 없으면 비슷한 것으로 바꾸지 않고 이름만 기록한다. 예: 두부를 두부전으로 바꾸지 않는다.
 - 사진으로 기록할 때는 음식 이름과 분량을 사용자에게 먼저 확인한다.
 - 응답의 alerts가 있으면 advice를 짧게 전한다. 놀라게 하지 않는다.
 
