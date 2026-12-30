@@ -18,7 +18,7 @@ from flask import Flask, g, jsonify, request
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(os.path.dirname(HERE), ".oi-pickle-data")
 KST = timezone(timedelta(hours=9))
-VERSION = "1.0.3"
+VERSION = "1.1.0"
 PROJECT_REF = "wihszyveukxkjoyamhwm"  # 비밀값이 아님
 GUIDE = """# 오이피클 사용 지침 (피클용)
 
@@ -44,7 +44,7 @@ GUIDE = """# 오이피클 사용 지침 (피클용)
 - meal_type: breakfast, lunch, dinner, snack. status: consumed, planned.
 - basis: user_reported(사용자가 말함), photo_estimate(사진 추정), label(라벨), unknown(모름).
 - 모르는 분량은 amount와 unit을 null로 둔다. **성분 수치를 짐작해서 넣지 않는다.** 음식 자료에 **같은 음식**이 있으면 food_code를(unit은 자료의 base_unit 또는 serving_unit만), 포장 라벨을 읽었으면 "nutrients":{"kcal":120},"nutrient_basis":"label"을 넣는다.
-- 쓸 수 있는 성분: kcal, protein_g, folate_dfe_ug, iron_mg, calcium_mg, vitd_ug, choline_mg, caffeine_mg.
+- 쓸 수 있는 성분: kcal, protein_g, folate_dfe_ug, iron_mg, calcium_mg, vitd_ug, omega3_mg, fiber_g, choline_mg, caffeine_mg.
 - 자료를 찾으면 첫 번째 결과를 쓰되 maker가 있는 것은 사용자가 그 업체를 말했을 때만 쓴다. 같은 음식이 없으면 비슷한 것으로 바꾸지 않고 이름만 기록한다. 예: 두부를 두부전으로 바꾸지 않는다.
 - "바나나, 생것"처럼 쉼표가 있는 이름은 재료 자료다. 종류를 말하지 않으면 가장 앞의 것을 쓴다. 고기와 생선은 조리한 것으로 고른다.
 - 재료 자료는 보통 g으로 적는다. 사용자가 "사과 1개"처럼 말했는데 자료의 serving_unit이 "개"가 아니면 무게를 짐작하지 않고, 몇 g쯤인지 또는 1인분(100g)으로 할지 묻는다.
@@ -54,6 +54,8 @@ GUIDE = """# 오이피클 사용 지침 (피클용)
 ## 영양제 등록 (사진, 판매 페이지, 검색)
 {"name":"제품 이름","maker":"제조사 또는 null","unit":"정","source":"photo 또는 web","source_url":"https 주소 또는 null","nutrients":{"folate":400,"folate_unit":"ug","iron_mg":14,"vitd_ug":25}}
 - nutrients는 **1정(1포, 1캡슐)에 든 양**이다. 라벨이 하루 2정 기준이면 2로 나눈다. 비타민D는 40 IU가 1µg이다.
+- 쓸 수 있는 성분: folate, iron_mg, calcium_mg, vitd_ug, omega3_mg, choline_mg, fiber_g, protein_g, vita_rae_ug, iodine_ug.
+- omega3_mg는 **EPA와 DHA를 더한 양**이다. "정제어유 1,000mg" 같은 기름 전체의 양을 넣지 않는다. EPA와 DHA 양이 없으면 빼고 알린다.
 - folate_unit: 라벨에 DFE라고 적혀 있으면 "ug_dfe", 아니면 "ug".
 - 라벨이나 페이지에서 직접 읽은 값만 넣는다. 못 찾은 성분은 빼고, 찾지 못했다고 말한다.
 - 등록 뒤 "오이피클 영양제 화면에서 라벨과 같은지 확인해 주세요"라고 안내한다. 확인 전에는 기록할 수 없다.
